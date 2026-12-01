@@ -120,7 +120,7 @@ fun AccountScreen() {
                 NavRow("Hilfe", Icons.AutoMirrored.Outlined.HelpOutline) { Router.push(Route.Help) }
             }
 
-            // APP-UPDATE-ROW (main session adds the in-app update row here)
+            ch.rolfwalker.travelbuddy.update.UpdateSection()
 
             FormSection(null, footer = "Löscht den Zwischenspeicher und die offline gespeicherten Dokumente auf diesem Gerät und lädt alles neu vom Server.") {
                 ListItem(
