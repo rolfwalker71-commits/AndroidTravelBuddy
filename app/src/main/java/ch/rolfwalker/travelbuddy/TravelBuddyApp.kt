@@ -15,6 +15,12 @@ class TravelBuddyApp : Application() {
             osmdroidBasePath = filesDir.resolve("osmdroid")
             osmdroidTileCache = cacheDir.resolve("osmdroid-tiles")
         }
+        // Widgets and the live notification follow every summary refresh.
+        ch.rolfwalker.travelbuddy.data.SummarySync.onStored = { ctx ->
+            ch.rolfwalker.travelbuddy.widget.Widgets.updateAll(ctx)
+            ch.rolfwalker.travelbuddy.notify.LiveNotification.update(ctx)
+        }
+        ch.rolfwalker.travelbuddy.notify.SummaryWorker.schedule(this)
         // APP-INIT (features add here)
     }
 }

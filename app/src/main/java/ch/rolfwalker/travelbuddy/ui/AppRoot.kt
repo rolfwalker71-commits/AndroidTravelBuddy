@@ -115,6 +115,18 @@ fun MainView(store: TravelStore) {
     }
 
     val hasActive = store.activeTrip != null
+    // Live notification during a trip needs the notification permission (Android 13+); ask once.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val permission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {
+        ch.rolfwalker.travelbuddy.notify.LiveNotification.update(ctx)
+    }
+    LaunchedEffect(hasActive) {
+        if (hasActive && android.os.Build.VERSION.SDK_INT >= 33 && ch.rolfwalker.travelbuddy.data.Prefs.liveNotification &&
+            !ch.rolfwalker.travelbuddy.notify.LiveNotification.canPost(ctx) && ch.rolfwalker.travelbuddy.data.Prefs.string("askedNotifications") == null) {
+            ch.rolfwalker.travelbuddy.data.Prefs.set("askedNotifications", "1")
+            permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     if (!hasActive && Router.tab == Tab.TODAY) Router.tab = Tab.TRIPS
     val tabs = buildList { if (hasActive) add(Tab.TODAY); add(Tab.TRIPS); add(Tab.LEDGER); add(Tab.ACCOUNT) }
 
