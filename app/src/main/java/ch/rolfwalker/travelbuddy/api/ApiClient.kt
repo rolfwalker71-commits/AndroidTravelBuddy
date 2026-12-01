@@ -367,7 +367,7 @@ class ApiClient(val baseURL: String, private val token: String?, private val onU
 
     suspend fun registerDevice(appVersion: String) = sendVoid("PUT", "/v1/devices/current",
         JsonObject(mapOf("apnsToken" to kotlinx.serialization.json.JsonNull, "environment" to JsonPrimitive("production"),
-            "appVersion" to JsonPrimitive(appVersion), "platform" to JsonPrimitive("android"))))
+            "appVersion" to JsonPrimitive(appVersion))))
     suspend fun notificationPrefs(): NotificationPrefs = NotificationPrefs(send<NotificationPrefsResponse>("GET", "/v1/me/notification-prefs").prefs)
     suspend fun updateNotificationPrefs(patch: JsonObject): NotificationPrefs =
         NotificationPrefs(send<NotificationPrefsResponse>("PUT", "/v1/me/notification-prefs", body = patch).prefs)

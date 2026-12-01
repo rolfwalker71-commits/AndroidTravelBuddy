@@ -74,7 +74,7 @@ fun TripMapScreen(tripID: Int, initialDay: String?) {
             DayFilter(days, day) { day = it }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 OsmMap(points, Modifier.fillMaxSize(), route = true, emphasizedID = selected, onMarkerClick = { selected = it.id })
-                Text("© OpenStreetMap-Mitwirkende", style = TBType.text(10), color = TB.colors.ink,
+                Text("© OpenFreeMap · OpenStreetMap", style = TBType.text(10), color = TB.colors.ink,
                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).clip(RoundedCornerShape(4.dp))
                         .background(TB.colors.surface.copy(alpha = 0.8f)).padding(horizontal = 4.dp, vertical = 1.dp))
                 val sel = points.firstOrNull { it.id == selected }

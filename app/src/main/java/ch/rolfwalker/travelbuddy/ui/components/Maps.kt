@@ -23,13 +23,21 @@ import ch.rolfwalker.travelbuddy.ui.theme.typeColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.BoundingBox
-import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.CustomZoomButtonsController
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.Polyline
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
 import java.time.ZoneId
 import kotlin.coroutines.resume
 
@@ -155,8 +163,11 @@ private fun drawVector(context: Context, icon: ImageVector, canvas: ACanvas, siz
     canvas.drawBitmap(bmp, (sizePx - iconPx) / 2f, (sizePx - iconPx) / 2f, null)
 }
 
+/** Vector map style (OpenFreeMap «Liberty», based on OpenStreetMap data; no API key). */
+private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
+
 /**
- * OpenStreetMap view with type-colored markers and an optional route line in order.
+ * Map view (MapLibre, OpenFreeMap vector tiles) with type-colored markers and an optional route line in order.
  * [interactive] false for small previews (no gestures).
  */
 @Composable
@@ -168,59 +179,96 @@ fun OsmMap(
     emphasizedID: String? = null,
     onMarkerClick: ((MapPoint) -> Unit)? = null,
 ) {
+    val ctx = LocalContext.current
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val icons = rememberMarkerIcons(points, emphasizedID)
     val lineColor = TB.colors.accent.toArgb()
+    val haloColor = TB.colors.surface.toArgb()
+    val mapView = remember { MapView(ctx).also { it.onCreate(null) } }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var styleReady by remember { mutableStateOf(false) }
     var fittedFor by remember { mutableStateOf<List<String>?>(null) }
-    AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
-            MapView(ctx).apply {
-                setTileSource(TileSourceFactory.MAPNIK)
-                setMultiTouchControls(interactive)
-                zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-                isTilesScaledToDpi = true
-                if (!interactive) setOnTouchListener { _, _ -> true }
-                controller.setZoom(3.0)
+    val currentPoints by rememberUpdatedState(points)
+    val currentClick by rememberUpdatedState(onMarkerClick)
+
+    DisposableEffect(lifecycle, mapView) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            when (e) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> mapView.onStart()
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> mapView.onStop()
+                else -> {}
             }
-        },
-        update = { map ->
-            map.overlays.clear()
-            val geo = points.map { GeoPoint(it.lat, it.lon) }
-            if (route && geo.size >= 2) {
-                map.overlays.add(Polyline(map).apply {
-                    setPoints(geo)
-                    outlinePaint.color = lineColor
-                    outlinePaint.strokeWidth = 6f
-                    outlinePaint.alpha = 200
-                })
+        }
+        lifecycle.addObserver(obs)
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) mapView.onStart()
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) mapView.onResume()
+        onDispose {
+            lifecycle.removeObserver(obs)
+            mapView.onPause(); mapView.onStop(); mapView.onDestroy()
+        }
+    }
+
+    LaunchedEffect(mapView) {
+        mapView.getMapAsync { m ->
+            m.uiSettings.apply {
+                isCompassEnabled = false
+                isRotateGesturesEnabled = false
+                isTiltGesturesEnabled = false
+                if (!interactive) setAllGesturesEnabled(false)
+                isLogoEnabled = true
+                isAttributionEnabled = true
             }
-            points.forEach { p ->
-                map.overlays.add(Marker(map).apply {
-                    position = GeoPoint(p.lat, p.lon)
-                    title = p.title
-                    subDescription = p.subtitle
-                    icon = icons["${p.icon}|${p.color}|${p.id == emphasizedID}"]
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                    setOnMarkerClickListener { _, _ -> onMarkerClick?.invoke(p); onMarkerClick == null }
-                })
+            m.setStyle(Style.Builder().fromUri(STYLE_URL)) { style ->
+                style.addSource(GeoJsonSource("route"))
+                style.addSource(GeoJsonSource("points"))
+                style.addLayer(LineLayer("route-line", "route").withProperties(
+                    PropertyFactory.lineColor(lineColor), PropertyFactory.lineWidth(3.5f), PropertyFactory.lineOpacity(0.85f),
+                    PropertyFactory.lineCap("round"), PropertyFactory.lineJoin("round")))
+                style.addLayer(SymbolLayer("points-symbols", "points").withProperties(
+                    PropertyFactory.iconImage(Expression.get("k")), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true),
+                    PropertyFactory.iconAnchor("center")))
+                map = m
+                styleReady = true
             }
-            val ids = points.map { it.id }
-            if (fittedFor != ids && geo.isNotEmpty()) {
-                fittedFor = ids
-                map.post {
-                    if (geo.size == 1) { map.controller.setZoom(15.0); map.controller.setCenter(geo[0]) }
-                    else {
-                        val box = BoundingBox.fromGeoPointsSafe(geo)
-                        val pad = (box.latitudeSpan.coerceAtLeast(0.01) * 0.25)
-                        val padded = BoundingBox(box.latNorth + pad, box.lonEast + pad, box.latSouth - pad, box.lonWest - pad)
-                        map.zoomToBoundingBox(padded, false, 48)
-                    }
+            if (interactive) m.addOnMapClickListener { latLng ->
+                val px = m.projection.toScreenLocation(latLng)
+                val hit = m.queryRenderedFeatures(px, "points-symbols").firstOrNull()?.getStringProperty("id")
+                val p = currentPoints.firstOrNull { it.id == hit }
+                if (p != null) currentClick?.invoke(p)
+                p != null
+            }
+        }
+    }
+
+    LaunchedEffect(styleReady, points, icons, emphasizedID, route) {
+        val m = map ?: return@LaunchedEffect
+        if (!styleReady) return@LaunchedEffect
+        m.getStyle { style ->
+            icons.forEach { (k, d) -> style.addImage(k, d.bitmap) }
+            val feats = points.map { p ->
+                Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also {
+                    it.addStringProperty("id", p.id); it.addStringProperty("k", "${p.icon}|${p.color}|${p.id == emphasizedID}")
                 }
             }
-            map.invalidate()
-        },
-        onRelease = { it.onDetach() },
-    )
+            style.getSourceAs<GeoJsonSource>("points")?.setGeoJson(FeatureCollection.fromFeatures(feats))
+            val line = if (route && points.size >= 2) LineString.fromLngLats(points.map { Point.fromLngLat(it.lon, it.lat) }) else null
+            val routeSource = style.getSourceAs<GeoJsonSource>("route")
+            if (line != null) routeSource?.setGeoJson(Feature.fromGeometry(line)) else routeSource?.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
+        }
+        val ids = points.map { it.id }
+        if (fittedFor != ids && points.isNotEmpty()) {
+            fittedFor = ids
+            if (points.size == 1) m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(points[0].lat, points[0].lon), 14.5))
+            else {
+                val b = LatLngBounds.Builder().apply { points.forEach { include(LatLng(it.lat, it.lon)) } }.build()
+                m.moveCamera(CameraUpdateFactory.newLatLngBounds(b, 90))
+            }
+        }
+    }
+    @Suppress("UNUSED_VARIABLE") val keep = haloColor
+    AndroidView(factory = { mapView }, modifier = modifier)
 }
 
 /** Rasterizes a Compose [ImageVector] to an Android bitmap (for map markers and notifications). */

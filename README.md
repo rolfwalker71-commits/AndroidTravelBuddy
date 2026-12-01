@@ -17,7 +17,7 @@ Die App ist ein Client des TravelBuddy-Servers (gleiche API wie Web und iOS).
   Prüfliste für Vorschläge, Teilen-Menü von Android («Teilen → TravelBuddy»).
 - **Kasse**: Salden, Ausgleichsvorschläge, Ausgaben in Fremdwährung mit Kurs, Aufteilung gleich/Anteile/exakt,
   Rückzahlungen.
-- **Karte**: OpenStreetMap mit Typ-Markern, Route und Tagesfilter.
+- **Karte**: MapLibre mit OpenFreeMap-Vektorkarten (ohne Schlüssel), Typ-Markern, Route und Tagesfilter.
 - **Konto**: Mitteilungsarten, Geräte, Passwort, Hilfe, Version, App-Update aus den GitHub-Releases.
 - **Widgets** (Als Nächstes, Reise, Heute, Reisekasse) und eine **laufende Mitteilung** während der Reise.
 - Offline lesbar (letzter Stand), Datum `dd.mm.yyyy`, Zeit `hh:mm`, Zahlen de-CH.

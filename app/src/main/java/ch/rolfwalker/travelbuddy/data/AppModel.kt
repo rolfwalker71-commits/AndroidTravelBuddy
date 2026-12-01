@@ -77,7 +77,7 @@ object AppModel {
 
     suspend fun login(serverInput: String, username: String, password: String) {
         val url = ServerURL.normalize(serverInput) ?: throw ApiError.InvalidServerURL()
-        val response = ApiClient.login(url, username.trim(), password, deviceName, "android")
+        val response = ApiClient.login(url, username.trim(), password, "$deviceName (Android)", null)
         prefs.edit().putString("token", response.token).putString("serverURL", url).apply()
         serverURLText = url
         remember(response.user)

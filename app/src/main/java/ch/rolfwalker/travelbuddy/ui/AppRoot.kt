@@ -76,16 +76,17 @@ fun MainView(store: TravelStore) {
     val snackbar = remember { SnackbarHostState() }
     val lifecycle = LocalLifecycleOwner.current
     var didInitialRoute by remember { mutableStateOf(false) }
+    var openedByLink by remember { mutableStateOf(DeepLinkInbox.pending != null) }
     var lastRefresh by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(store) {
-        Router.reset()
+        if (!openedByLink) Router.reset()
         store.refreshCatalog()
         store.refreshAll()
         lastRefresh = System.currentTimeMillis()
         if (!didInitialRoute) {
             didInitialRoute = true
-            if (DeepLinkInbox.pending == null) Router.tab = if (store.activeTrip != null) Tab.TODAY else Tab.TRIPS
+            if (!openedByLink && DeepLinkInbox.pending == null) Router.tab = if (store.activeTrip != null) Tab.TODAY else Tab.TRIPS
         }
     }
     // Back to the foreground after more than 30 s: refresh.
@@ -106,6 +107,7 @@ fun MainView(store: TravelStore) {
     LaunchedEffect(pending) {
         val d = pending ?: return@LaunchedEffect
         DeepLinkInbox.pending = null
+        openedByLink = true
         Router.open(d, store.activeTrip != null)
         when (d) {
             is AppDestination.TripDest -> store.refreshDetail(d.id)
