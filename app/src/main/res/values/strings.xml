@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TravelBuddy</string>
+    <string name="widget_next">Als Nächstes</string>
+    <string name="widget_trip">Reise</string>
+    <string name="widget_ledger">Reisekasse</string>
+    <string name="widget_today">Heute</string>
+    <string name="widget_next_desc">Das nächste Ereignis der Reise mit Countdown.</string>
+    <string name="widget_trip_desc">Aktive oder nächste Reise mit Tagesfortschritt.</string>
+    <string name="widget_ledger_desc">Dein Saldo in der Reisekasse.</string>
+    <string name="widget_today_desc">Was heute auf der Reise ansteht.</string>
+</resources>
